@@ -178,9 +178,9 @@ namespace Aspose.Words.Cloud.Sdk.Model.Requests
         {
             var multipart = await ApiInvoker.ToMultipartForm(message);
             return new CompareDocumentOnlineResponse(
-                model: (DocumentResponse)SerializationHelper.Deserialize(
+                model: (CompareDocumentResponse)SerializationHelper.Deserialize(
                     await new StreamReader(multipart["Model"].Content, System.Text.Encoding.UTF8).ReadToEndAsync(),
-                    typeof(DocumentResponse)),
+                    typeof(CompareDocumentResponse)),
                 document: await SerializationHelper.DeserializeFilesCollection(multipart["Document"])
             );
         }

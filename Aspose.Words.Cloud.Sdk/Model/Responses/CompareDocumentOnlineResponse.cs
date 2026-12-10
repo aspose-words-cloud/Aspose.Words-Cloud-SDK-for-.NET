@@ -35,18 +35,18 @@ namespace Aspose.Words.Cloud.Sdk.Model.Responses
         /// <summary>
         /// Initializes a new instance of the <see cref="CompareDocumentOnlineResponse"/> class.
         /// </summary>
-        /// <param name="model">The REST response with a document description.</param>
+        /// <param name="model">The REST response with a description of the document produced by the comparison.</param>
         /// <param name="document">The document after modification.</param>
-        public CompareDocumentOnlineResponse(DocumentResponse model, System.Collections.Generic.Dictionary<string, System.IO.Stream> document)
+        public CompareDocumentOnlineResponse(CompareDocumentResponse model, System.Collections.Generic.Dictionary<string, System.IO.Stream> document)
         {
             this.Model = model;
             this.Document = document;
         }
 
         /// <summary>
-        /// The REST response with a document description.
+        /// The REST response with a description of the document produced by the comparison.
         /// </summary>
-        public DocumentResponse Model { get; private set; }
+        public CompareDocumentResponse Model { get; private set; }
 
         /// <summary>
         /// The document after modification.

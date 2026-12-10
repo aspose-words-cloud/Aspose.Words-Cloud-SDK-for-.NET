@@ -69,6 +69,7 @@ namespace Aspose.Words.Cloud.Sdk
             { "CommentsResponse, _", typeof(CommentsResponse) },
             { "CommentUpdate, _", typeof(CommentUpdate) },
             { "CompareData, _", typeof(CompareData) },
+            { "CompareDocumentResponse, _", typeof(CompareDocumentResponse) },
             { "CompareOptions, _", typeof(CompareOptions) },
             { "CompressOptions, _", typeof(CompressOptions) },
             { "CompressResponse, _", typeof(CompressResponse) },

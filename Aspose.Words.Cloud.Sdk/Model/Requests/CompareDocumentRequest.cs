@@ -184,7 +184,7 @@ namespace Aspose.Words.Cloud.Sdk.Model.Requests
         /// <returns>Response type.</returns>
         public async Task<object> DeserializeResponse(HttpResponseMessage message)
         {
-            return SerializationHelper.Deserialize(await message.Content.ReadAsStringAsync(), typeof(DocumentResponse));
+            return SerializationHelper.Deserialize(await message.Content.ReadAsStringAsync(), typeof(CompareDocumentResponse));
         }
     }
 }

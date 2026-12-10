@@ -200,10 +200,10 @@ namespace Aspose.Words.Cloud.Sdk
         /// Compares two documents.
         /// </summary>
         /// <param name="request">Request. <see cref="CompareDocumentRequest" /></param>
-        /// <returns><see cref="DocumentResponse" /></returns>
-        public async Task<DocumentResponse> CompareDocument(CompareDocumentRequest request)
+        /// <returns><see cref="CompareDocumentResponse" /></returns>
+        public async Task<CompareDocumentResponse> CompareDocument(CompareDocumentRequest request)
         {
-            return (DocumentResponse)await request.DeserializeResponse(await this.apiInvoker.InvokeApi(async () => await request.CreateHttpRequest(this.configuration, this)));
+            return (CompareDocumentResponse)await request.DeserializeResponse(await this.apiInvoker.InvokeApi(async () => await request.CreateHttpRequest(this.configuration, this)));
         }
 
         /// <summary>
