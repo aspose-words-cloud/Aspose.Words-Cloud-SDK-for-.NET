@@ -149,16 +149,90 @@ node('sdk-linux') {
 				checkout([$class: 'GitSCM', branches: [[name: '*/master']], doGenerateSubmoduleConfigurations: false, extensions: [[$class: 'LocalBranch', localBranch: "**"]], submoduleCfg: [], userRemoteConfigs: [[credentialsId: '361885ba-9425-4230-950e-0af201d90547', url: 'https://git.auckland.dynabic.com/words-cloud/words-cloud-dotnet.git']]])
 			}
 		
+			// The tag must exist on GitHub before the release can be created, so it is pushed first.
+			stage('add version tag') {
+				sh "git config user.email 'jenkins.aspose@gmail.com'"
+				sh "git config user.name 'jenkins'"
+
+				sh "git clean -fd"
+				sh 'git reset --hard origin/master'
+				sh 'git tag -a "$SDK_VERSION" -m "version $SDK_VERSION"'
+
+				withCredentials([usernamePassword(credentialsId: '361885ba-9425-4230-950e-0af201d90547', usernameVariable: 'gitUsername', passwordVariable: 'gitPass')]) {
+					sh 'git push "https://$gitUsername:$gitPass@git.auckland.dynabic.com/words-cloud/words-cloud-dotnet.git" "$SDK_VERSION"'
+				}
+			}
+
+			// NuGet Trusted Publishing only accepts OIDC tokens from GitHub Actions, so Jenkins hands the
+			// signed package to a GitHub Release on the mirror. Publishing the release triggers
+			// .github/workflows/nuget-publish.yml, which pushes the package to nuget.org.
+			// githubReleaseToken: fine-grained token for that one repository, Contents: Read and write.
 			stage('publish') {
 				unstash "package"
-			
-				withCredentials([string(credentialsId: 'nugetToken', variable: 'token')]) {
+
+				withCredentials([string(credentialsId: 'githubReleaseToken', variable: 'GH_TOKEN')]) {
 					docker.image('mcr.microsoft.com/dotnet/sdk:9.0').inside('-e HOME=/tmp -e DOTNET_CLI_HOME=/tmp') {
-						sh 'dotnet nuget push "packages/Aspose.Words-Cloud.$SDK_VERSION.nupkg" --api-key "$token" --timeout 610 --source https://www.nuget.org/api/v2/package'
+						sh '''
+							set -eu
+
+							REPO=aspose-words-cloud/Aspose.Words-Cloud-SDK-for-.NET
+							PKG="packages/Aspose.Words-Cloud.$SDK_VERSION.nupkg"
+							API="https://api.github.com/repos/$REPO"
+							AUTH="Authorization: Bearer $GH_TOKEN"
+							ACCEPT="Accept: application/vnd.github+json"
+
+							# Wait for the GitLab push mirror to deliver the tag (up to 10 minutes).
+							i=0
+							until git ls-remote --tags "https://github.com/$REPO.git" "refs/tags/$SDK_VERSION" | grep -q .; do
+								i=$((i + 1))
+								if [ "$i" -ge 60 ]; then
+									echo "Tag $SDK_VERSION was not mirrored to GitHub"
+									exit 1
+								fi
+								sleep 10
+							done
+
+							# Create the release as a draft so the workflow does not start before the asset is uploaded.
+							ID=$(curl -fsS -X POST -H "$AUTH" -H "$ACCEPT" "$API/releases" \
+								-d "{\\"tag_name\\":\\"$SDK_VERSION\\",\\"name\\":\\"$SDK_VERSION\\",\\"draft\\":true}" \
+								| grep -o '"id": *[0-9]*' | head -n 1 | grep -o '[0-9]*$')
+							if [ -z "$ID" ]; then
+								echo "Could not read the GitHub release id"
+								exit 1
+							fi
+
+							curl -fsS -X POST -H "$AUTH" -H "$ACCEPT" -H "Content-Type: application/octet-stream" \
+								--data-binary @"$PKG" \
+								"https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$(basename "$PKG")" >/dev/null
+
+							# Publishing the release triggers the NuGet workflow.
+							curl -fsS -X PATCH -H "$AUTH" -H "$ACCEPT" "$API/releases/$ID" -d '{"draft":false}' >/dev/null
+						'''
 					}
 				}
 			}
-		
+
+			// The push now runs asynchronously on GitHub; wait until nuget.org serves the new version
+			// before testPublishedPackage starts consuming it.
+			stage('wait for nuget.org') {
+				docker.image('mcr.microsoft.com/dotnet/sdk:9.0').inside('-e HOME=/tmp -e DOTNET_CLI_HOME=/tmp') {
+					sh '''
+						set -eu
+
+						VERSION=$(echo "$SDK_VERSION" | tr '[:upper:]' '[:lower:]')
+						i=0
+						until curl -fsS https://api.nuget.org/v3-flatcontainer/aspose.words-cloud/index.json | grep -q "\\"$VERSION\\""; do
+							i=$((i + 1))
+							if [ "$i" -ge 120 ]; then
+								echo "Aspose.Words-Cloud $SDK_VERSION did not appear on nuget.org; check the 'Publish to NuGet' workflow on GitHub"
+								exit 1
+							fi
+							sleep 30
+						done
+					'''
+				}
+			}
+
         stage('Merge master to release'){
             checkout([$class: 'GitSCM', branches: [[name: '*/release']], doGenerateSubmoduleConfigurations: false, extensions: [[$class: 'LocalBranch', localBranch: "**"]], submoduleCfg: [], userRemoteConfigs: [[credentialsId: '361885ba-9425-4230-950e-0af201d90547', url: 'https://git.auckland.dynabic.com/words-cloud/words-cloud-dotnet.git']]])
             sh "git config user.email 'jenkins.aspose@gmail.com'"
@@ -188,19 +262,6 @@ node('sdk-linux') {
                 sh 'git push "https://$gitUsername:$gitPass@git.auckland.dynabic.com/words-cloud/words-cloud-dotnet.git" testPublishedPackage'
             }
         }
-        
-			stage('add version tag') {			
-				sh "git config user.email 'jenkins.aspose@gmail.com'"
-				sh "git config user.name 'jenkins'"
-				
-				sh "git clean -fd"
-				sh 'git reset --hard origin/master'
-				sh 'git tag -a "$SDK_VERSION" -m "version $SDK_VERSION"'
-				
-				withCredentials([usernamePassword(credentialsId: '361885ba-9425-4230-950e-0af201d90547', usernameVariable: 'gitUsername', passwordVariable: 'gitPass')]) {
-					sh 'git push "https://$gitUsername:$gitPass@git.auckland.dynabic.com/words-cloud/words-cloud-dotnet.git" "$SDK_VERSION"'
-				}
-			}
 	} finally {
 		deleteDir()
 	}

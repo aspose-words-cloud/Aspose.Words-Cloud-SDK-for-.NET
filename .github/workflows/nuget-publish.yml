@@ -1,0 +1,54 @@
+# Publishes the signed Aspose.Words-Cloud package to nuget.org through NuGet Trusted Publishing.
+#
+# Jenkins (JenkinsfileRelease) builds, signs and verifies the package, pushes the version tag to
+# GitLab (mirrored here), and then creates a GitHub Release with the signed .nupkg attached.
+# Publishing that release triggers this workflow, which only exchanges the GitHub OIDC token for a
+# short-lived nuget.org API key and pushes the package Jenkins built. Nothing is rebuilt here.
+#
+# This file is maintained in the GitLab repository; the push mirror overwrites changes made on GitHub.
+#
+# One-time setup:
+#   - nuget.org Trusted Publishing policy: GitHub, owner "aspose-words-cloud",
+#     repository "Aspose.Words-Cloud-SDK-for-.NET", workflow "nuget-publish.yml", environment "nuget".
+#   - GitHub repository secret NUGET_USER: the nuget.org account that owns the policy (not an API key).
+#   - GitHub environment "nuget", restricted to tags.
+name: Publish to NuGet
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: nuget-publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: nuget
+    steps:
+      - name: Download the signed package from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.nupkg' --dir packages
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Verify the package signature
+        run: dotnet nuget verify packages/*.nupkg
+
+      - name: Get a temporary nuget.org API key
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        run: dotnet nuget push packages/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --timeout 610
