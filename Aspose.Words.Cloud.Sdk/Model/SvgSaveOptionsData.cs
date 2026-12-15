@@ -58,6 +58,11 @@ namespace Aspose.Words.Cloud.Sdk.Model
             /// Enum value "UsePlacedGlyphs"
             /// </summary>
             UsePlacedGlyphs,
+
+            /// <summary>
+            /// Enum value "UseWebFonts"
+            /// </summary>
+            UseWebFonts,
         }
 
         /// <summary>
